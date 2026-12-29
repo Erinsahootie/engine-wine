@@ -1,0 +1,8 @@
+[package]
+name = "engine-wine"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Universal engine: Windows PE (amd64 + i386/WoW64) via Wine API translation on Debian Trixie — probe, PE preflight, dry-run launch plans, per-hash+app prefixes"
+
+[dependencies]
