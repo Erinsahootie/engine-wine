@@ -61,7 +61,8 @@ per-hash+app prefix, identical to `env.WINEPREFIX`.
     new build or a different app gets a fresh one. `--prefix-root DIR`
     overrides the root)
   - environment: allowlist inheritance only (`HOME`, `DISPLAY`,
-    `WAYLAND_DISPLAY`, `LANG`, …), so parent secrets and loader hooks
+    `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`,
+    `XDG_SESSION_TYPE`, `LANG`, …), so parent secrets and loader hooks
     (`LD_PRELOAD`, …) never leak in. `--env KEY=VALUE` accepts the
     allowlist plus `WINE*` / `DXVK_*` / `VKD3D_*` / `MESA_*`; the plan
     owns `WINEPREFIX` and `WINEARCH=win64` and they cannot be overridden.

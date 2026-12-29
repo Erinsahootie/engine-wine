@@ -26,6 +26,7 @@ pub const ENV_ALLOWLIST: &[&str] = &[
     "TZ",
     "DISPLAY",
     "WAYLAND_DISPLAY",
+    "XAUTHORITY",
     "XDG_RUNTIME_DIR",
     "XDG_SESSION_TYPE",
     "DBUS_SESSION_BUS_ADDRESS",
@@ -477,6 +478,8 @@ mod tests {
         let inherited = vec![
             ("HOME".into(), "/home/joel".into()),
             ("DISPLAY".into(), ":0".into()),
+            ("XAUTHORITY".into(), "/run/user/1000/xauth".into()),
+            ("XDG_RUNTIME_DIR".into(), "/run/user/1000".into()),
             ("SECRET_TOKEN".into(), "hunter2".into()),
             ("LD_PRELOAD".into(), "/evil.so".into()),
             ("LANG".into(), "en_US.UTF-8\ninjected".into()),
@@ -484,6 +487,14 @@ mod tests {
         let overrides = vec![("DXVK_HUD".into(), "fps".into())];
         let env = build_env(&inherited, &overrides, Path::new("/pfx/app")).unwrap();
         assert_eq!(env.get("HOME").map(String::as_str), Some("/home/joel"));
+        assert_eq!(
+            env.get("XAUTHORITY").map(String::as_str),
+            Some("/run/user/1000/xauth")
+        );
+        assert_eq!(
+            env.get("XDG_RUNTIME_DIR").map(String::as_str),
+            Some("/run/user/1000")
+        );
         assert_eq!(env.get("DXVK_HUD").map(String::as_str), Some("fps"));
         assert_eq!(env.get("WINEPREFIX").map(String::as_str), Some("/pfx/app"));
         assert_eq!(env.get("WINEARCH").map(String::as_str), Some("win64"));
