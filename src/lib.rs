@@ -14,4 +14,5 @@ pub mod hash;
 pub mod json;
 pub mod pe;
 pub mod plan;
+pub mod prefix;
 pub mod probe;

@@ -1,6 +1,7 @@
 //! engine-wine CLI.
 //!
 //!   engine-wine probe [--json]
+//!   engine-wine prefixes [--prefix-root DIR] [--stale-days N] [--human]
 //!   engine-wine preflight <file.exe> [--json]
 //!   engine-wine plan <file.exe> [--app NAME] [--wine PATH]
 //!                    [--prefix-root DIR] [--env KEY=VALUE]...
@@ -14,13 +15,14 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use engine_wine::{hash, pe, plan, probe};
+use engine_wine::{hash, pe, plan, prefix, probe};
 
 const USAGE: &str = "\
 engine-wine — Windows PE (amd64 + i386/WoW64) via Wine, Universal engine (Debian Trixie)
 
 USAGE:
   engine-wine probe [--json]
+  engine-wine prefixes [--prefix-root DIR] [--stale-days N] [--human]
   engine-wine preflight <file.exe> [--json]
   engine-wine plan <file.exe> [--app NAME] [--wine PATH] [--prefix-root DIR]
                    [--env KEY=VALUE]... [--human] [--exec] [-- <exe args>...]
@@ -30,7 +32,13 @@ plan is DRY-RUN by default (JSON to stdout, nothing spawned, no prefix
 created). --exec runs it, and refuses if the required loader is absent
 (amd64: wine/wine64; i386: wine32/WoW64). ARM64 PE is rejected.
 WINEPREFIX defaults to ~/.local/share/universal/wine/<app>-<hashprefix>
-(per-hash+app; hashprefix = first 16 hex of the exe's SHA-256).";
+(per-hash+app; hashprefix = first 16 hex of the exe's SHA-256).
+
+prefixes is a REPORT-ONLY dry-run scan of the prefix root: health
+(healthy/incomplete/corrupt/empty/unknown-name), size, age, and
+conservative GC candidacy. It creates, modifies, and deletes
+nothing; there is no delete/prune mode. Healthy-but-stale prefixes
+are reported, never candidates.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -54,6 +62,7 @@ fn run(args: &[String]) -> Result<u8, String> {
             Ok(0)
         }
         Some("probe") => cmd_probe(&args[1..]),
+        Some("prefixes") => cmd_prefixes(&args[1..]),
         Some("preflight") => cmd_preflight(&args[1..]),
         Some("plan") => cmd_plan(&args[1..]),
         Some(other) => Err(format!("unknown command {other:?}\n\n{USAGE}")),
@@ -99,6 +108,102 @@ fn cmd_probe(args: &[String]) -> Result<u8, String> {
         }
     }
     // Absent wine is a reportable state, not a CLI failure.
+    Ok(0)
+}
+
+fn cmd_prefixes(args: &[String]) -> Result<u8, String> {
+    let mut root: Option<PathBuf> = None;
+    let mut stale_days = prefix::DEFAULT_STALE_DAYS;
+    let mut human = false;
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        let mut take = |flag: &str| -> Result<String, String> {
+            i += 1;
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("{flag} needs a value"))
+        };
+        match a.as_str() {
+            "--prefix-root" => root = Some(PathBuf::from(take("--prefix-root")?)),
+            "--stale-days" => {
+                let v = take("--stale-days")?;
+                stale_days = v
+                    .parse::<u64>()
+                    .map_err(|_| format!("--stale-days needs a non-negative integer, got {v:?}"))?;
+            }
+            "--human" => human = true,
+            "--json" => {} // JSON is already the default.
+            // Report-only is the whole point: name the refusal
+            // instead of a bare "unknown flag" so nobody scripts
+            // around a deletion mode that does not exist.
+            "--delete" | "--prune" | "--gc" | "--apply" | "--exec" => {
+                return Err(
+                    "prefixes is report-only (dry-run): no delete/prune mode exists; \
+                     nothing was touched"
+                        .to_string(),
+                )
+            }
+            flag => return Err(format!("unknown flag {flag}\n\n{USAGE}")),
+        }
+        i += 1;
+    }
+    let root = match root {
+        Some(r) => r,
+        None => {
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .ok_or_else(|| "HOME is not set; pass --prefix-root DIR".to_string())?;
+            prefix::default_root(&home)
+        }
+    };
+    let report = prefix::scan(&root, stale_days, prefix::now_unix()).map_err(|e| e.to_string())?;
+    if human {
+        println!(
+            "prefix root: {} (exists: {})",
+            report.root.display(),
+            report.root_exists
+        );
+        println!(
+            "report-only dry-run: nothing created, modified, or deleted; stale threshold {stale_days}d"
+        );
+        for e in &report.entries {
+            println!(
+                "{}  {}  {} bytes  age {}d{}  {}",
+                e.name,
+                e.health.name(),
+                e.size_bytes,
+                e.age_days
+                    .map(|a| a.to_string())
+                    .unwrap_or_else(|| "?".into()),
+                if e.gc_candidate {
+                    "  GC-CANDIDATE (dry-run)"
+                } else {
+                    ""
+                },
+                e.gc_reason
+            );
+            for f in &e.findings {
+                println!("    finding: {f}");
+            }
+        }
+        for g in &report.multi_prefix_apps {
+            println!(
+                "multi-prefix app: {} has {} prefixes, {} bytes total (current one unknown from root alone)",
+                g.app, g.prefixes, g.size_bytes
+            );
+        }
+        println!(
+            "total: {} prefixes, {} bytes; {} GC candidates, {} bytes (dry-run only)",
+            report.entries.len(),
+            report.total_size_bytes(),
+            report.candidate_count(),
+            report.candidate_bytes()
+        );
+    } else {
+        println!("{}", report.to_json());
+    }
+    // Corruption/staleness are reportable states, not CLI failures.
     Ok(0)
 }
 

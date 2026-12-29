@@ -11,6 +11,39 @@ but it does need the 32-bit Wine loader (wine32).
 
 Std-only Rust crate + CLI. No Wine is required to build or test it.
 
+## Status — prefix GC/corruption dry-run report (local, unpushed)
+
+`prefixes [--prefix-root DIR] [--stale-days N] [--human]` — a
+**report-only** scan of the prefix root (default
+`~/.local/share/universal/wine`). It creates, modifies, and deletes
+nothing, never follows symlinks (a symlinked root is refused;
+`dosdevices/z: -> /` inside a prefix is counted, not followed), and
+there is no delete/prune mode: `--delete`/`--prune`/`--gc`/`--apply`/
+`--exec` are refused by name. JSON by default (`dry_run`/`report_only`
+always true), `--human` for a readable listing. A missing root is an
+empty report, not an error, and is not created.
+
+Each entry is classified `healthy` / `incomplete` / `corrupt` /
+`empty` / `unknown-name` / `symlink` / `not-a-directory` with size,
+file/symlink counts, newest-mtime age, and findings (missing
+`drive_c`/`system.reg`/`user.reg`/`dosdevices`, empty or bad-header
+registry files — header read only, `drive_c` symlink/not-a-dir,
+future mtime, unreadable/truncated traversal at 100k entries).
+Apps with several hash prefixes are grouped (`multi_prefix_apps`);
+which one is current cannot be known from the root alone.
+
+GC candidacy is advice for a future, separately decided GC, and is
+deliberately conservative: only a real directory with a well-formed
+`<app>-<16 hex>` name that is empty or never-populated (no
+`drive_c` *and* no `system.reg`), untouched for `--stale-days`
+(default 90), and fully scanned can be a candidate. A
+healthy-but-stale prefix is reported `stale:true` and is **never** a
+candidate — it may hold saves/settings, and a running wineserver is
+not reliably detectable from the prefix dir alone. Unknown names,
+symlinks, plain files, and corrupt-but-populated prefixes are
+likewise never candidates. Every entry carries a plain-words
+`gc_reason`.
+
 ## Status — round 4 (cross-repo conformance vectors)
 
 `tests/conformance.rs` pins each verdict against the router
@@ -76,6 +109,7 @@ cargo build
 ./target/debug/engine-wine preflight ~/games/Cool\ Game.exe --json
 ./target/debug/engine-wine plan ~/games/Cool\ Game.exe -- --fullscreen
 ./target/debug/engine-wine plan ~/games/Cool\ Game.exe --exec   # actually run
+./target/debug/engine-wine prefixes --human   # report-only GC/corruption scan
 ```
 
 On Debian Trixie amd64: `apt install wine64` for amd64 guests, plus
@@ -101,8 +135,9 @@ see proof owed below.)
   the host decides real performance; nothing here probes it yet.
 - **Prefix lifecycle**: first `--exec` creates the prefix dir; Wine then
   populates it on first run (slow, chatty, may pop dialogs). No
-  winetricks / component install, no registry tweaks, no cleanup/GC of
-  stale hash prefixes yet.
+  winetricks / component install, no registry tweaks. Cleanup/GC of
+  stale hash prefixes is report-only so far (`prefixes`, above);
+  actual deletion needs its own decision (saves, in-use wineserver).
 - **32-bit guests**: accepted via WoW64 (round 2). Unproven on-box:
   whether Joel's Trixie box has `wine`/`wine32` at all, whether its
   wine64-only state (if that is the state) can already run i386
@@ -124,7 +159,9 @@ router/guardian verdicts (`tests/conformance.rs`), SHA-256 known
 vectors + streaming,
 probe against fake `wine`/`wine64`/`wine32` scripts (wine64-alone is
 not a WoW64 loader), plan/env sanitization, per-hash+app prefix
-naming, and CLI dry-run / `--exec`-refusal / fake-wine32 exec.
+naming, CLI dry-run / `--exec`-refusal / fake-wine32 exec, and the
+`prefixes` report (health classification, conservative candidacy,
+symlink non-following, delete-flag refusal, nothing touched).
 No Wine installation required.
 
 ## Proof owed (Joel's home Trixie box)
