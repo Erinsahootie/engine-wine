@@ -5,12 +5,17 @@
 //!   engine-wine preflight <file.exe> [--json]
 //!   engine-wine plan <file.exe> [--app NAME] [--wine PATH]
 //!                    [--prefix-root DIR] [--env KEY=VALUE]...
-//!                    [--human] [--exec] [-- <args for the .exe>...]
+//!                    [--human] [--exec --accept-guardian-ask]
+//!                    [-- <args for the .exe>...]
 //!
 //! `plan` is dry-run by default: it prints the JSON launch plan and
 //! touches nothing. `--exec` is the only way anything is spawned, and
 //! it refuses when the required loader is absent (wine/wine64 for
-//! amd64 PE, wine32/WoW64 for i386 PE). ARM64 PE is rejected.
+//! amd64 PE, wine32/WoW64 for i386 PE). It also refuses without
+//! `--accept-guardian-ask`: the §5 foreign-engine defaults mark
+//! fs-read-home/fs-write-home/network/clipboard/devices `ask`
+//! (ask = prompt the user), and `--exec` alone must not silently
+//! approve them — same gate as engine-dos. ARM64 PE is rejected.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -25,12 +30,17 @@ USAGE:
   engine-wine prefixes [--prefix-root DIR] [--stale-days N] [--human]
   engine-wine preflight <file.exe> [--json]
   engine-wine plan <file.exe> [--app NAME] [--wine PATH] [--prefix-root DIR]
-                   [--env KEY=VALUE]... [--human] [--exec] [-- <exe args>...]
+                   [--env KEY=VALUE]... [--human]
+                   [--exec --accept-guardian-ask] [-- <exe args>...]
   engine-wine --help | --version
 
 plan is DRY-RUN by default (JSON to stdout, nothing spawned, no prefix
 created). --exec runs it, and refuses if the required loader is absent
-(amd64: wine/wine64; i386: wine32/WoW64). ARM64 PE is rejected.
+(amd64: wine/wine64; i386: wine32/WoW64). --exec also requires
+--accept-guardian-ask, the explicit allow-once answer for the guardian
+ask capabilities (fs-read-home, fs-write-home, network, clipboard,
+devices); without it nothing is spawned and no prefix is created.
+ARM64 PE is rejected.
 WINEPREFIX defaults to ~/.local/share/universal/wine/<app>-<hashprefix>
 (per-hash+app; hashprefix = first 16 hex of the exe's SHA-256).
 
@@ -273,6 +283,7 @@ struct PlanArgs {
     env: Vec<(String, String)>,
     human: bool,
     exec: bool,
+    accept_guardian_ask: bool,
     exe_args: Vec<String>,
 }
 
@@ -285,6 +296,7 @@ fn parse_plan_args(args: &[String]) -> Result<PlanArgs, String> {
         env: Vec::new(),
         human: false,
         exec: false,
+        accept_guardian_ask: false,
         exe_args: Vec::new(),
     };
     let mut i = 0;
@@ -316,6 +328,7 @@ fn parse_plan_args(args: &[String]) -> Result<PlanArgs, String> {
             "--human" => out.human = true,
             "--json" => {} // JSON is already the default for plan.
             "--exec" => out.exec = true,
+            "--accept-guardian-ask" => out.accept_guardian_ask = true,
             flag if flag.starts_with('-') => return Err(format!("unknown flag {flag}\n\n{USAGE}")),
             _ => {
                 if out.exe.as_os_str().is_empty() {
@@ -331,6 +344,9 @@ fn parse_plan_args(args: &[String]) -> Result<PlanArgs, String> {
     }
     if out.exe.as_os_str().is_empty() {
         return Err(format!("plan needs a .exe path\n\n{USAGE}"));
+    }
+    if out.accept_guardian_ask && !out.exec {
+        return Err("--accept-guardian-ask is only valid with plan --exec".into());
     }
     Ok(out)
 }
@@ -389,12 +405,31 @@ fn cmd_plan(args: &[String]) -> Result<u8, String> {
             for w in &plan.warnings {
                 println!("warning:    {w}");
             }
-            println!("dry-run: nothing spawned, no prefix created (add --exec to run)");
+            println!("dry-run: nothing spawned, no prefix created (add --exec --accept-guardian-ask to run)");
         } else {
             println!("{}", plan.to_json());
         }
         return Ok(0);
     }
+
+    // Guardian gate first (mirrors engine-dos): unresolved `ask`
+    // capabilities are never silently approved, and the refusal
+    // happens before any prefix creation or spawn.
+    let ask = plan::guardian_ask_capabilities();
+    if !ask.is_empty() && !pa.accept_guardian_ask {
+        return Err(format!(
+            "guardian ask capabilities unresolved: {} (spec \u{00a7}5: ask = prompt \
+             the user; display/audio are allowed, fs-read-system/spawn-process \
+             denied). Refusing to silently approve: re-run with \
+             --exec --accept-guardian-ask to allow once for this launch \
+             (not remembered)",
+            ask.join(", ")
+        ));
+    }
+    eprintln!(
+        "engine-wine: guardian ask accepted once: {}",
+        ask.join(", ")
+    );
 
     // --exec: explicit only, and never without the required loader
     // (wine32/WoW64 for i386, wine/wine64 for amd64). Dry-run above

@@ -165,7 +165,12 @@ fn i386_exec_refuses_without_wow64_loader_even_with_wine64() {
     let (dir, exe) = fixture("i386exec", engine_wine::pe::MACHINE_I386);
     // No loader at all.
     let out = Command::new(bin())
-        .args(["plan", exe.to_str().unwrap(), "--exec"])
+        .args([
+            "plan",
+            exe.to_str().unwrap(),
+            "--exec",
+            "--accept-guardian-ask",
+        ])
         .env("PATH", "/nonexistent")
         .output()
         .unwrap();
@@ -177,7 +182,12 @@ fn i386_exec_refuses_without_wow64_loader_even_with_wine64() {
     // wine64 alone does not satisfy the WoW64 loader requirement.
     fake_loader(&dir, "wine64");
     let out = Command::new(bin())
-        .args(["plan", exe.to_str().unwrap(), "--exec"])
+        .args([
+            "plan",
+            exe.to_str().unwrap(),
+            "--exec",
+            "--accept-guardian-ask",
+        ])
         .env("PATH", &dir)
         .output()
         .unwrap();
@@ -212,6 +222,7 @@ fn i386_exec_runs_with_fake_wine32_and_creates_hash_prefix() {
             "--prefix-root",
             prefix_root.to_str().unwrap(),
             "--exec",
+            "--accept-guardian-ask",
         ])
         .env("PATH", &dir)
         .output()
@@ -271,11 +282,80 @@ fn same_app_different_binary_gets_different_prefix() {
 fn exec_without_wine_refuses() {
     let (dir, exe) = fixture("exec", engine_wine::pe::MACHINE_AMD64);
     let out = Command::new(bin())
-        .args(["plan", exe.to_str().unwrap(), "--exec"])
+        .args([
+            "plan",
+            exe.to_str().unwrap(),
+            "--exec",
+            "--accept-guardian-ask",
+        ])
         .env("PATH", "/nonexistent")
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("cannot --exec"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn exec_without_accept_guardian_ask_refuses_and_creates_nothing() {
+    // Guardian gate (mirrors engine-dos): --exec alone must not
+    // silently approve the \u{00a7}5 `ask` capabilities, even with a
+    // working loader present. Nothing spawned, no prefix created.
+    let (dir, exe) = fixture("guardianask", engine_wine::pe::MACHINE_AMD64);
+    fake_loader(&dir, "wine64");
+    let prefix_root = dir.join("prefixes");
+    let out = Command::new(bin())
+        .args([
+            "plan",
+            exe.to_str().unwrap(),
+            "--prefix-root",
+            prefix_root.to_str().unwrap(),
+            "--exec",
+        ])
+        .env("PATH", &dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("guardian ask capabilities unresolved"),
+        "{err}"
+    );
+    for cap in [
+        "fs-read-home",
+        "fs-write-home",
+        "network",
+        "clipboard",
+        "devices",
+    ] {
+        assert!(err.contains(cap), "missing {cap}: {err}");
+    }
+    assert!(err.contains("--accept-guardian-ask"), "{err}");
+    assert!(!prefix_root.exists(), "refusal must create no prefix root");
+
+    // The accept flag without --exec is a usage error, not a
+    // remembered approval.
+    let out = Command::new(bin())
+        .args(["plan", exe.to_str().unwrap(), "--accept-guardian-ask"])
+        .env("PATH", &dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr)
+        .contains("--accept-guardian-ask is only valid with plan --exec"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn guardian_ask_set_is_exactly_the_spec_ask_capabilities() {
+    assert_eq!(
+        engine_wine::plan::guardian_ask_capabilities(),
+        vec![
+            "fs-read-home",
+            "fs-write-home",
+            "network",
+            "clipboard",
+            "devices"
+        ]
+    );
 }

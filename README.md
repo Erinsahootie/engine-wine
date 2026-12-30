@@ -11,7 +11,20 @@ but it does need the 32-bit Wine loader (wine32).
 
 Std-only Rust crate + CLI. No Wine is required to build or test it.
 
-## Status — prefix GC/corruption dry-run report (local, unpushed)
+## Status — guardian-ask execute gate (local, unpushed)
+
+`plan --exec` now requires `--accept-guardian-ask`, mirroring
+engine-dos: the §5 defaults mark fs-read-home / fs-write-home /
+network / clipboard / devices `ask` (ask = prompt the user), and
+`--exec` alone must not silently approve them. Without the flag
+the refusal names the ask capabilities and happens before any
+prefix creation or spawn; with it, the acceptance is allow-once
+for that launch, not remembered. `--accept-guardian-ask` without
+`--exec` is a usage error. This does not decide the Guardian
+defaults (Erin confirmation still open) — it only stops the
+engine pre-answering them. Dry-run plans are unchanged.
+
+## Status — prefix GC/corruption dry-run report (pushed `d1ad6d87`)
 
 `prefixes [--prefix-root DIR] [--stale-days N] [--human]` — a
 **report-only** scan of the prefix root (default
@@ -74,8 +87,9 @@ per-hash+app prefix, identical to `env.WINEPREFIX`.
   optional-header magic (PE32+ `0x20b` / PE32 `0x10b`), and subsystem.
 - `plan <file.exe>` — build a launch plan and print it as **JSON**.
   **Dry-run by default**: nothing is spawned and no prefix is created.
-  `--exec` is the only way anything runs, and it refuses if the
-  required loader is absent.
+  `--exec --accept-guardian-ask` is the only way anything runs, and
+  it refuses if the required loader is absent or the guardian ask
+  capabilities have not been explicitly accepted (see gate above).
   - loader need is always reported (`arch`, `wow64`,
     `loader_required`, `loader_found`): amd64 needs `wine/wine64`,
     i386 needs `wine32/WoW64`. A dry-run plan is built even when the
@@ -108,7 +122,7 @@ cargo build
 ./target/debug/engine-wine probe --json
 ./target/debug/engine-wine preflight ~/games/Cool\ Game.exe --json
 ./target/debug/engine-wine plan ~/games/Cool\ Game.exe -- --fullscreen
-./target/debug/engine-wine plan ~/games/Cool\ Game.exe --exec   # actually run
+./target/debug/engine-wine plan ~/games/Cool\ Game.exe --exec --accept-guardian-ask   # actually run
 ./target/debug/engine-wine prefixes --human   # report-only GC/corruption scan
 ```
 
@@ -174,8 +188,8 @@ dpkg -l | grep -i wine; dpkg --print-foreign-architectures
 ./target/debug/engine-wine probe --json
 ./target/debug/engine-wine plan <real-amd64.exe>          # dry-run
 ./target/debug/engine-wine plan <real-i386.exe>           # dry-run, loader_found?
-./target/debug/engine-wine plan <real-amd64.exe> --exec   # real launch
-./target/debug/engine-wine plan <real-i386.exe> --exec    # real WoW64 launch
+./target/debug/engine-wine plan <real-amd64.exe> --exec --accept-guardian-ask   # real launch
+./target/debug/engine-wine plan <real-i386.exe> --exec --accept-guardian-ask    # real WoW64 launch
 ```
 
 Key questions: is `wine32:i386` installed / needed, does `wine` exist

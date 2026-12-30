@@ -61,6 +61,20 @@ pub const GUARDIAN_DEFAULTS: &[(&str, &str)] = &[
     ("spawn-process", "deny"),
 ];
 
+/// Guardian capabilities whose §5 default verdict is `ask` for
+/// `wine`. An unresolved `ask` must never be silently approved by
+/// `--exec`: the CLI requires `--accept-guardian-ask` (the user's
+/// explicit allow-once answer), mirroring engine-dos. This does
+/// not decide the defaults — Erin confirmation is still open —
+/// it only refuses to pre-answer them.
+pub fn guardian_ask_capabilities() -> Vec<&'static str> {
+    GUARDIAN_DEFAULTS
+        .iter()
+        .filter(|(_, verdict)| *verdict == "ask")
+        .map(|(cap, _)| *cap)
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlanError {
     BadAppName(String),
