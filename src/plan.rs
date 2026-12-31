@@ -35,7 +35,7 @@ pub const ENV_ALLOWLIST: &[&str] = &[
 
 /// Extra `--env` keys are accepted only under these prefixes (graphics /
 /// Wine tuning knobs), on top of the allowlist above.
-pub const ENV_EXTRA_PREFIXES: &[&str] = &["WINE", "DXVK_", "VKD3D_", "MESA_"];
+pub const ENV_EXTRA_PREFIXES: &[&str] = &["WINE", "DXVK_", "VKD3D_", "MESA_", "PROTON_"];
 
 /// Never accepted, even via `--env`: dynamic-loader injection vectors and
 /// the two keys the plan itself owns.

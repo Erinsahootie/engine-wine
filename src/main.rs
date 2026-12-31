@@ -1,6 +1,7 @@
 //! engine-wine CLI.
 //!
 //!   engine-wine probe [--json]
+//!   engine-wine graphics [--json]
 //!   engine-wine prefixes [--prefix-root DIR] [--stale-days N] [--human]
 //!   engine-wine preflight <file.exe> [--json]
 //!   engine-wine plan <file.exe> [--app NAME] [--wine PATH]
@@ -20,13 +21,14 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use engine_wine::{hash, pe, plan, prefix, probe};
+use engine_wine::{graphics, hash, pe, plan, prefix, probe};
 
 const USAGE: &str = "\
 engine-wine — Windows PE (amd64 + i386/WoW64) via Wine, Universal engine (Debian Trixie)
 
 USAGE:
   engine-wine probe [--json]
+  engine-wine graphics [--json]
   engine-wine prefixes [--prefix-root DIR] [--stale-days N] [--human]
   engine-wine preflight <file.exe> [--json]
   engine-wine plan <file.exe> [--app NAME] [--wine PATH] [--prefix-root DIR]
@@ -72,6 +74,7 @@ fn run(args: &[String]) -> Result<u8, String> {
             Ok(0)
         }
         Some("probe") => cmd_probe(&args[1..]),
+        Some("graphics") => cmd_graphics(&args[1..]),
         Some("prefixes") => cmd_prefixes(&args[1..]),
         Some("preflight") => cmd_preflight(&args[1..]),
         Some("plan") => cmd_plan(&args[1..]),
@@ -118,6 +121,62 @@ fn cmd_probe(args: &[String]) -> Result<u8, String> {
         }
     }
     // Absent wine is a reportable state, not a CLI failure.
+    Ok(0)
+}
+
+fn cmd_graphics(args: &[String]) -> Result<u8, String> {
+    let json = args.iter().any(|a| a == "--json");
+    if args.iter().any(|a| a != "--json") {
+        return Err(format!("graphics takes only --json\n\n{USAGE}"));
+    }
+    let g = graphics::probe();
+    if json {
+        println!("{}", g.to_json());
+    } else {
+        println!(
+            "vulkan:   {}",
+            if g.vulkan_present() {
+                "present"
+            } else {
+                "not detected"
+            }
+        );
+        for icd in &g.vulkan_icds {
+            println!("  icd: {}", icd.display());
+        }
+        println!(
+            "dxvk:     {}",
+            if g.dxvk_present() {
+                "present"
+            } else {
+                "not detected"
+            }
+        );
+        println!(
+            "vkd3d:    {}",
+            if g.vkd3d_present() {
+                "present"
+            } else {
+                "not detected"
+            }
+        );
+        if g.proton_installs.is_empty() {
+            println!("proton:   not detected");
+        }
+        for inst in &g.proton_installs {
+            println!(
+                "proton:   {} ({}) dxvk={} vkd3d={}",
+                inst.name,
+                inst.version.as_deref().unwrap_or("version unknown"),
+                inst.has_dxvk,
+                inst.has_vkd3d
+            );
+        }
+        println!(
+            "fallback tier available: {} (detection only, never auto-switched)",
+            g.fallback_tier()
+        );
+    }
     Ok(0)
 }
 

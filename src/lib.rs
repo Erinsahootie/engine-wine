@@ -10,6 +10,7 @@
 //! `--exec` refuses when the required loader is absent.
 //! Std-only; no Wine needed to build or test.
 
+pub mod graphics;
 pub mod hash;
 pub mod json;
 pub mod pe;

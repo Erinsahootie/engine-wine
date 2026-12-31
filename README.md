@@ -11,6 +11,21 @@ but it does need the 32-bit Wine loader (wine32).
 
 Std-only Rust crate + CLI. No Wine is required to build or test it.
 
+## Status — Proton/DXVK/Vulkan fallback spec + detection (2026-12-30)
+
+Joel's direction: Windows titles also use the Proton/DXVK stack;
+where stock Wine is insufficient, Universal includes
+Proton/DXVK/Vulkan as the fallback. Spec and tiers (stock Wine +
+WineD3D → Wine + DXVK/VKD3D-Proton on Vulkan → Proton) are in
+[docs/proton-dxvk-vulkan.md](docs/proton-dxvk-vulkan.md).
+Detection landed: `engine-wine graphics [--json]` reports Vulkan
+(vulkaninfo/ICDs), standalone DXVK/VKD3D-Proton DLL sets, and
+Proton installs in Steam `compatibilitytools.d` dirs, and names
+the highest available fallback tier. It never auto-switches a
+title and installs/downloads nothing; Proton launching is not
+wired yet. `--env` also accepts `PROTON_*` knobs now.
+Erin/Angel sign-off pending.
+
 ## Status — guardian-ask execute gate (local, unpushed)
 
 `plan --exec` now requires `--accept-guardian-ask`, mirroring
@@ -144,9 +159,12 @@ see proof owed below.)
   version; that is the per-hash tradeoff, accepted by spec.
   Store clients (Steam/Epic/etc.) are their own moving target.
 - **GPU**: Direct3D goes through WineD3D (OpenGL) or DXVK/VKD3D-Proton
-  (Vulkan). This round sets no graphics overrides — `DXVK_*` / `VKD3D_*`
-  pass through `--env` when the user asks. Driver/Vulkan availability on
-  the host decides real performance; nothing here probes it yet.
+  (Vulkan), with Proton as the top fallback tier — see
+  docs/proton-dxvk-vulkan.md. Detection is in (`graphics`); launch
+  wiring per tier is not. `DXVK_*` / `VKD3D_*` / `PROTON_*` pass
+  through `--env` when the user asks. Driver/Vulkan availability on
+  the host decides real performance; detection reports presence on
+  disk, not a working GPU device.
 - **Prefix lifecycle**: first `--exec` creates the prefix dir; Wine then
   populates it on first run (slow, chatty, may pop dialogs). No
   winetricks / component install, no registry tweaks. Cleanup/GC of
