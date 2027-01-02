@@ -1,6 +1,6 @@
 //! Graphics-stack detection: Vulkan, DXVK, VKD3D-Proton, Proton.
 //!
-//! Joel direction (2026-12-30): Windows games should also use the
+//! Project direction (2026-12-30): Windows games should also use the
 //! Proton / DXVK / Vulkan stack; if stock Wine (WineD3D/OpenGL) is
 //! not enough for a title, Universal includes that stack as the
 //! fallback tier. Spec: `docs/proton-dxvk-vulkan.md`.

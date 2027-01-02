@@ -9,6 +9,8 @@
 //! Execution happens only on an explicit `--exec` in the CLI, and
 //! `--exec` refuses when the required loader is absent.
 //! Std-only; no Wine needed to build or test.
+//! Headless engine: probe/plan JSON is surfaced by the launcher
+//! and GUI; this crate draws no UI.
 
 pub mod graphics;
 pub mod hash;

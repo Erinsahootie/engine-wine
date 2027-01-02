@@ -17,6 +17,8 @@
 //! fs-read-home/fs-write-home/network/clipboard/devices `ask`
 //! (ask = prompt the user), and `--exec` alone must not silently
 //! approve them — same gate as engine-dos. ARM64 PE is rejected.
+//! Headless engine: probe/plan JSON is surfaced by the launcher
+//! and GUI; this crate draws no UI.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -52,6 +54,7 @@ conservative GC candidacy. It creates, modifies, and deletes
 nothing; there is no delete/prune mode. Healthy-but-stale prefixes
 are reported, never candidates.";
 
+/// CLI entry point: parse arguments, dispatch, set the exit code. Headless; output is consumed by the launcher and GUI.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
@@ -63,6 +66,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Dispatch the CLI subcommand and return its exit code.
 fn run(args: &[String]) -> Result<u8, String> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") | Some("help") => {
@@ -82,6 +86,7 @@ fn run(args: &[String]) -> Result<u8, String> {
     }
 }
 
+/// Run `probe`: report engine availability as JSON/human text for the UI.
 fn cmd_probe(args: &[String]) -> Result<u8, String> {
     let json = args.iter().any(|a| a == "--json");
     if args.iter().any(|a| a != "--json") {
@@ -124,6 +129,7 @@ fn cmd_probe(args: &[String]) -> Result<u8, String> {
     Ok(0)
 }
 
+/// Run `graphics`: report graphics-stack detection for the UI.
 fn cmd_graphics(args: &[String]) -> Result<u8, String> {
     let json = args.iter().any(|a| a == "--json");
     if args.iter().any(|a| a != "--json") {
@@ -180,6 +186,7 @@ fn cmd_graphics(args: &[String]) -> Result<u8, String> {
     Ok(0)
 }
 
+/// Run `prefixes`: report prefix inventory (dry-run) for the UI.
 fn cmd_prefixes(args: &[String]) -> Result<u8, String> {
     let mut root: Option<PathBuf> = None;
     let mut stale_days = prefix::DEFAULT_STALE_DAYS;
@@ -276,6 +283,7 @@ fn cmd_prefixes(args: &[String]) -> Result<u8, String> {
     Ok(0)
 }
 
+/// Run `preflight`: validate a binary before planning.
 fn cmd_preflight(args: &[String]) -> Result<u8, String> {
     let json = args.iter().any(|a| a == "--json");
     let files: Vec<&String> = args.iter().filter(|a| *a != "--json").collect();
@@ -346,6 +354,7 @@ struct PlanArgs {
     exe_args: Vec<String>,
 }
 
+/// Parse `plan` subcommand arguments.
 fn parse_plan_args(args: &[String]) -> Result<PlanArgs, String> {
     let mut out = PlanArgs {
         exe: PathBuf::new(),
@@ -410,6 +419,7 @@ fn parse_plan_args(args: &[String]) -> Result<PlanArgs, String> {
     Ok(out)
 }
 
+/// Run `plan`: build (and only on explicit flags, execute) the launch plan.
 fn cmd_plan(args: &[String]) -> Result<u8, String> {
     let pa = parse_plan_args(args)?;
 

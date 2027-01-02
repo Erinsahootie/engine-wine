@@ -65,7 +65,7 @@ pub const GUARDIAN_DEFAULTS: &[(&str, &str)] = &[
 /// `wine`. An unresolved `ask` must never be silently approved by
 /// `--exec`: the CLI requires `--accept-guardian-ask` (the user's
 /// explicit allow-once answer), mirroring engine-dos. This does
-/// not decide the defaults — Erin confirmation is still open —
+/// not decide the defaults — maintainer confirmation is still open —
 /// it only refuses to pre-answer them.
 pub fn guardian_ask_capabilities() -> Vec<&'static str> {
     GUARDIAN_DEFAULTS
@@ -453,10 +453,10 @@ mod tests {
 
     #[test]
     fn prefix_layout_is_per_hash_and_app() {
-        let p = wine_prefix(Some(Path::new("/home/joel")), None, "cool-game", HASH).unwrap();
+        let p = wine_prefix(Some(Path::new("/home/user")), None, "cool-game", HASH).unwrap();
         assert_eq!(
             p,
-            Path::new("/home/joel/.local/share/universal/wine/cool-game-0123456789abcdef")
+            Path::new("/home/user/.local/share/universal/wine/cool-game-0123456789abcdef")
         );
         assert_eq!(
             wine_prefix(None, Some(Path::new("/tmp/pfx")), "a", HASH).unwrap(),
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn env_allowlist_and_denylist() {
         let inherited = vec![
-            ("HOME".into(), "/home/joel".into()),
+            ("HOME".into(), "/home/user".into()),
             ("DISPLAY".into(), ":0".into()),
             ("XAUTHORITY".into(), "/run/user/1000/xauth".into()),
             ("XDG_RUNTIME_DIR".into(), "/run/user/1000".into()),
@@ -500,7 +500,7 @@ mod tests {
         ];
         let overrides = vec![("DXVK_HUD".into(), "fps".into())];
         let env = build_env(&inherited, &overrides, Path::new("/pfx/app")).unwrap();
-        assert_eq!(env.get("HOME").map(String::as_str), Some("/home/joel"));
+        assert_eq!(env.get("HOME").map(String::as_str), Some("/home/user"));
         assert_eq!(
             env.get("XAUTHORITY").map(String::as_str),
             Some("/run/user/1000/xauth")
@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn plan_without_wine_is_dry_run_with_warning() {
         let exe = Path::new("/games/Cool Game.exe");
-        let home = Path::new("/home/joel");
+        let home = Path::new("/home/user");
         let probe = Probe::default();
         let plan = build_plan(&input(exe, home, &probe, &[], &[])).unwrap();
         assert!(!plan.wine_found);
@@ -554,7 +554,7 @@ mod tests {
         assert_eq!(plan.argv, vec!["wine", "/games/Cool Game.exe"]);
         assert_eq!(
             plan.wineprefix,
-            Path::new("/home/joel/.local/share/universal/wine/Cool-Game-0123456789abcdef")
+            Path::new("/home/user/.local/share/universal/wine/Cool-Game-0123456789abcdef")
         );
         assert_eq!(plan.hash_prefix, "0123456789abcdef");
         assert_eq!(plan.loader_required, "wine/wine64");
@@ -583,7 +583,7 @@ mod tests {
             wine32: None,
         };
         let exe = Path::new("/g/a.exe");
-        let home = Path::new("/home/joel");
+        let home = Path::new("/home/user");
         let args = vec!["--fullscreen".to_string()];
         let mut inp = input(exe, home, &probe, &[], &[]);
         inp.extra_args = &args;
@@ -598,7 +598,7 @@ mod tests {
     #[test]
     fn i386_plan_reports_wow64_need_and_dry_runs_without_loader() {
         let exe = Path::new("/games/Old Game.exe");
-        let home = Path::new("/home/joel");
+        let home = Path::new("/home/user");
         // No wine at all: dry-run plan still built, need reported.
         let probe = Probe::default();
         let mut inp = input(exe, home, &probe, &[], &[]);
@@ -610,7 +610,7 @@ mod tests {
         assert_eq!(plan.argv, vec!["wine32", "/games/Old Game.exe"]);
         assert_eq!(
             plan.wineprefix,
-            Path::new("/home/joel/.local/share/universal/wine/Old-Game-0123456789abcdef")
+            Path::new("/home/user/.local/share/universal/wine/Old-Game-0123456789abcdef")
         );
         // WoW64 prefix is win64 even for a 32-bit guest.
         assert_eq!(plan.env.get("WINEARCH").map(String::as_str), Some("win64"));
@@ -646,7 +646,7 @@ mod tests {
             wine32: None,
         };
         let exe = Path::new("/g/old.exe");
-        let home = Path::new("/home/joel");
+        let home = Path::new("/home/user");
         let mut inp = input(exe, home, &probe, &[], &[]);
         inp.arch = crate::pe::Arch::I386;
         let plan = build_plan(&inp).unwrap();
@@ -673,7 +673,7 @@ mod tests {
             }),
         };
         let exe = Path::new("/g/old.exe");
-        let home = Path::new("/home/joel");
+        let home = Path::new("/home/user");
         let mut inp = input(exe, home, &probe, &[], &[]);
         inp.arch = crate::pe::Arch::I386;
         let plan = build_plan(&inp).unwrap();

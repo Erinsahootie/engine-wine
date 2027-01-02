@@ -13,7 +13,7 @@ Std-only Rust crate + CLI. No Wine is required to build or test it.
 
 ## Status — Proton/DXVK/Vulkan fallback spec + detection (2026-12-30)
 
-Joel's direction: Windows titles also use the Proton/DXVK stack;
+project direction: Windows titles also use the Proton/DXVK stack;
 where stock Wine is insufficient, Universal includes
 Proton/DXVK/Vulkan as the fallback. Spec and tiers (stock Wine +
 WineD3D → Wine + DXVK/VKD3D-Proton on Vulkan → Proton) are in
@@ -24,7 +24,7 @@ Proton installs in Steam `compatibilitytools.d` dirs, and names
 the highest available fallback tier. It never auto-switches a
 title and installs/downloads nothing; Proton launching is not
 wired yet. `--env` also accepts `PROTON_*` knobs now.
-Erin/Angel sign-off pending.
+maintainer sign-off pending.
 
 ## Status — guardian-ask execute gate (local, unpushed)
 
@@ -36,7 +36,7 @@ the refusal names the ask capabilities and happens before any
 prefix creation or spawn; with it, the acceptance is allow-once
 for that launch, not remembered. `--accept-guardian-ask` without
 `--exec` is a usage error. This does not decide the Guardian
-defaults (Erin confirmation still open) — it only stops the
+defaults (maintainer confirmation still open) — it only stops the
 engine pre-answering them. Dry-run plans are unchanged.
 
 ## Status — prefix GC/corruption dry-run report (pushed `d1ad6d87`)
@@ -143,7 +143,7 @@ cargo build
 
 On Debian Trixie amd64: `apt install wine64` for amd64 guests, plus
 for i386 guests `dpkg --add-architecture i386`, `apt update`, then
-`apt install wine32:i386`. (Not yet proven on Joel's home Trixie box —
+`apt install wine32:i386`. (Not yet proven on the reference Trixie system —
 see proof owed below.)
 
 ## Roadblocks (known, not solved here)
@@ -171,7 +171,7 @@ see proof owed below.)
   stale hash prefixes is report-only so far (`prefixes`, above);
   actual deletion needs its own decision (saves, in-use wineserver).
 - **32-bit guests**: accepted via WoW64 (round 2). Unproven on-box:
-  whether Joel's Trixie box has `wine`/`wine32` at all, whether its
+  whether the reference Trixie system has `wine`/`wine32` at all, whether its
   wine64-only state (if that is the state) can already run i386
   guests, and a real i386 PE launch end-to-end. Until that proof,
   `wine64` alone does not satisfy the loader check.
@@ -196,7 +196,7 @@ naming, CLI dry-run / `--exec`-refusal / fake-wine32 exec, and the
 symlink non-following, delete-flag refusal, nothing touched).
 No Wine installation required.
 
-## Proof owed (Joel's home Trixie box)
+## Proof owed (the reference Trixie system)
 
 Sandbox has no Wine, so these are **not** proven yet:
 
@@ -214,6 +214,11 @@ Key questions: is `wine32:i386` installed / needed, does `wine` exist
 without it, and does a real 32-bit PE actually start in the
 `<app>-<hashprefix>` win64 prefix?
 
-## License
+## Licence
 
 GPL-3.0-or-later — see [LICENSE](LICENSE).
+
+## Documentation
+
+- Project documentation: see the `docs/` directory.
+- [Style guide](docs/STYLE.md) — design, documentation, and code style for this project family.
